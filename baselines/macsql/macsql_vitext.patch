@@ -1,0 +1,47 @@
+diff --git a/core/api_config.py b/core/api_config.py
+index 63754d3..b868849 100644
+--- a/core/api_config.py
++++ b/core/api_config.py
+@@ -4,13 +4,14 @@ OPENAI_API_BASE = os.getenv("OPENAI_API_BASE", "your_own_api_base")
+ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "your_own_api_key")
+ 
+ import openai
+-openai.api_type = "azure"
++# ViText2SQL run: Qwen3.5-9B behind a local vLLM OpenAI-compatible server (instead of Azure OpenAI)
++openai.api_type = "open_ai"
+ openai.api_base = OPENAI_API_BASE
+-# set your own api_version
+-openai.api_version = "2023-07-01-preview"
++openai.api_version = None
+ openai.api_key = OPENAI_API_KEY
+ 
+-MODEL_NAME = 'gpt-4-1106-preview' # 128k 版本
++# MODEL_NAME = 'gpt-4-1106-preview' # 128k 版本
++MODEL_NAME = os.getenv("MODEL_NAME", "model")  # vLLM --served-model-name
+ # MODEL_NAME = 'CodeLlama-7b-hf'
+ # MODEL_NAME = 'gpt-4-32k' # 0613版本
+ # MODEL_NAME = 'gpt-4' # 0613版本
+diff --git a/core/llm.py b/core/llm.py
+index 51f65c2..fb77f57 100644
+--- a/core/llm.py
++++ b/core/llm.py
+@@ -41,10 +41,17 @@ def api_func(prompt:str):
+             messages=[{"role": "user", "content": prompt}]
+         )
+     else:
++        # same call as the GPT-4 branch (one user message, temperature 0.1), sent to vLLM: model= instead of
++        # Azure's engine=; the remaining sampling parameters are the ViPERSQL baselines' (sent explicitly)
+         response = openai.ChatCompletion.create(
+-            engine=MODEL_NAME,
++            model=MODEL_NAME,
+             messages=[{"role": "user", "content": prompt}],
+-            temperature=0.1
++            temperature=0.1,
++            top_p=1.0,
++            max_tokens=int(os.getenv("LLM_MAX_TOKENS", "2000")),
++            seed=2026,
++            top_k=-1,
++            chat_template_kwargs={"enable_thinking": False}
+         )
+     text = response['choices'][0]['message']['content'].strip()
+     prompt_token = response['usage']['prompt_tokens']

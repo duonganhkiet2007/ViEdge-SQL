@@ -1,0 +1,10 @@
+{
+ "title": "vir2-vitext2sql-prompts",
+ "id": "kazutojourney/vir2-vitext2sql-prompts",
+ "licenses": [
+  {
+   "name": "other"
+  }
+ ],
+ "description": "Private. ViR2 prompts for ViText2SQL (research use only, VinAI license: no redistribution)."
+}

@@ -1,0 +1,142 @@
+diff --git a/run/configs/CHESS_IR_SS_CG_qwen.yaml b/run/configs/CHESS_IR_SS_CG_qwen.yaml
+new file mode 100644
+index 0000000..b2ac139
+--- /dev/null
++++ b/run/configs/CHESS_IR_SS_CG_qwen.yaml
+@@ -0,0 +1,60 @@
++setting_name: CHESS_IR_SS_CG_qwen
++
++team_agents:
++  information_retriever:
++    engine: 'qwen3.5-9b'
++    tools:
++      extract_keywords:
++        template_name: 'extract_keywords'
++        engine_config:
++          engine_name: 'qwen3.5-9b'
++          temperature: 0.2
++        parser_name: 'python_list_output_parser'
++      retrieve_entity: {}
++      retrieve_context:
++        top_k: 5
++
++  schema_selector:
++    engine: 'qwen3.5-9b'
++    tools:
++      filter_column:
++        template_name: 'filter_column'
++        engine_config:
++          engine_name: 'qwen3.5-9b'
++          temperature: 0.0
++        parser_name: 'filter_column'
++
++      select_tables:
++        mode: 'ask_model'
++        template_name: 'select_tables'
++        engine_config:
++          engine_name: 'qwen3.5-9b-4o'
++          temperature: 0.0
++        parser_name: 'select_tables'
++
++      select_columns:
++        mode: 'ask_model'
++        template_name: 'select_columns'
++        engine_config:
++          engine_name: 'qwen3.5-9b-4o'
++          temperature: 0.0
++        parser_name: 'select_columns'
++
++  candidate_generator:
++    engine: 'qwen3.5-9b'
++    tools:
++      generate_candidate:
++        generator_configs:
++          - template_name: 'generate_candidate_one'
++            engine_config:
++              engine_name: 'qwen3.5-9b'
++              temperature: 0.01
++            parser_name: 'generate_candidate_gemini_markdown_cot'
++            sampling_count: 1
++
++      revise:
++        template_name: 'revise_one'
++        engine_config:
++          engine_name: 'qwen3.5-9b'
++          temperature: 0.0
++        parser_name: 'revise_new'
+\ No newline at end of file
+diff --git a/src/database_utils/db_catalog/preprocess.py b/src/database_utils/db_catalog/preprocess.py
+index fa8a53b..c6eddc2 100644
+--- a/src/database_utils/db_catalog/preprocess.py
++++ b/src/database_utils/db_catalog/preprocess.py
+@@ -28,7 +28,11 @@ if GCP_CREDENTIALS and GCP_PROJECT and GCP_REGION:
+ 
+ 
+ # EMBEDDING_FUNCTION = VertexAIEmbeddings(model_name="text-embedding-004")#OpenAIEmbeddings(model="text-embedding-3-large")
+-EMBEDDING_FUNCTION = OpenAIEmbeddings(model="text-embedding-3-large")
++# EMBEDDING_FUNCTION = OpenAIEmbeddings(model="text-embedding-3-large")
++# ViText2SQL baseline: BAAI/bge-m3 (normalised vectors) behind a local OpenAI-compatible embeddings endpoint.
++EMBEDDING_FUNCTION = OpenAIEmbeddings(model="BAAI/bge-m3",
++                                      openai_api_base=os.getenv("EMBED_BASE_URL", "http://127.0.0.1:8001/v1"),
++                                      openai_api_key="EMPTY", check_embedding_ctx_length=False)
+ 
+ 
+ def make_db_context_vec_db(db_directory_path: str, **kwargs) -> None:
+@@ -66,6 +70,12 @@ def make_db_context_vec_db(db_directory_path: str, **kwargs) -> None:
+ 
+     vector_db_path.mkdir(exist_ok=True)
+ 
++    if not docs:
++        # ViText2SQL baseline: no database_description/ (no column descriptions) -> an EMPTY store, which CHESS then
++        # queries normally (no results). Chroma.from_documents cannot be called with an empty list.
++        Chroma(persist_directory=str(vector_db_path), embedding_function=EMBEDDING_FUNCTION)
++        logging.info(f"No column descriptions for {db_id}: empty context vector database")
++        return
+     Chroma.from_documents(docs, EMBEDDING_FUNCTION, persist_directory=str(vector_db_path))
+ 
+     logging.info(f"Context vector database created at {vector_db_path}")
+diff --git a/src/llm/engine_configs.py b/src/llm/engine_configs.py
+index 735c3bf..3c8dbf9 100644
+--- a/src/llm/engine_configs.py
++++ b/src/llm/engine_configs.py
+@@ -35,7 +35,25 @@ This module defines configurations for various language models using the langcha
+ Each configuration includes a constructor, parameters, and an optional preprocessing function.
+ """
+ 
++# ViText2SQL baseline (NCKH, 2026-12): Qwen3.5-9B served by vLLM (OpenAI-compatible API). Two names point to the
++# same server: "qwen3.5-9b" replaces gpt-4o-mini and "qwen3.5-9b-4o" replaces gpt-4o, so get_llm_chain's per-name
++# temperature state behaves exactly as with the two OpenAI engines of the original config.
++def _qwen_params():
++    return {
++        "model": os.getenv("LLM_MODEL", "model"),
++        "openai_api_key": "EMPTY",
++        "openai_api_base": os.getenv("LLM_BASE_URL", "http://127.0.0.1:8000/v1"),
++        "temperature": 0,
++        "max_tokens": int(os.getenv("LLM_MAX_TOKENS", "4096")),
++        "max_retries": 3,
++        "request_timeout": 900,
++        "model_kwargs": {"top_p": 1.0, "seed": 2026},
++        "extra_body": {"top_k": -1, "chat_template_kwargs": {"enable_thinking": False}},
++    }
++
+ ENGINE_CONFIGS: Dict[str, Dict[str, Any]] = {
++    "qwen3.5-9b": {"constructor": ChatOpenAI, "params": _qwen_params()},
++    "qwen3.5-9b-4o": {"constructor": ChatOpenAI, "params": _qwen_params()},
+     "gemini-pro": {
+         "constructor": ChatGoogleGenerativeAI,
+         "params": {"model": "gemini-pro", "temperature": 0},
+diff --git a/src/workflow/agents/information_retriever/tool_kit/retrieve_entity.py b/src/workflow/agents/information_retriever/tool_kit/retrieve_entity.py
+index d98d59e..e631136 100644
+--- a/src/workflow/agents/information_retriever/tool_kit/retrieve_entity.py
++++ b/src/workflow/agents/information_retriever/tool_kit/retrieve_entity.py
+@@ -31,7 +31,9 @@ class RetrieveEntity(Tool):
+ 
+     def __init__(self):
+         super().__init__()
+-        self.embedding_function = OpenAIEmbeddings(model="text-embedding-3-small")
++        # self.embedding_function = OpenAIEmbeddings(model="text-embedding-3-small")
++        from database_utils.db_catalog.preprocess import EMBEDDING_FUNCTION  # ViText2SQL baseline: bge-m3
++        self.embedding_function = EMBEDDING_FUNCTION
+         self.edit_distance_threshold = 0.3
+         self.embedding_similarity_threshold = 0.6
+         

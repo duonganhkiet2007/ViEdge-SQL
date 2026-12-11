@@ -1,0 +1,16 @@
+{
+  "id": "sherwynd/vitext2sql-qwen9b-shard1",
+  "title": "vitext2sql-qwen9b-shard1",
+  "code_file": "run_shard.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": ["sherwynd/vitext2sql-test-shard1"],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": [],
+  "machine_shape": "NvidiaTeslaT4"
+}

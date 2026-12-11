@@ -1,0 +1,16 @@
+{
+ "id": "kazutojourney/vir2-qwen35-generate",
+ "title": "vir2-qwen35-generate",
+ "code_file": "vir2_generate.py",
+ "language": "python",
+ "kernel_type": "script",
+ "is_private": true,
+ "enable_gpu": true,
+ "enable_internet": true,
+ "dataset_sources": [
+  "kazutojourney/vir2-vitext2sql-prompts"
+ ],
+ "competition_sources": [],
+ "kernel_sources": [],
+ "model_sources": []
+}

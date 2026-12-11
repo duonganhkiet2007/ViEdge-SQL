@@ -1,0 +1,10 @@
+{
+ "title": "macsql-vitext2sql-data",
+ "id": "kazutojourney/macsql-vitext2sql-data",
+ "licenses": [
+  {
+   "name": "other"
+  }
+ ],
+ "description": "Private. Vietnamese ViText2SQL databases and questions for running MAC-SQL (research use only, VinAI license: no redistribution)."
+}

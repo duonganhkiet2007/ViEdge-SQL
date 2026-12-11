@@ -1,0 +1,27 @@
+# data, results, model outputs (not redistributed)
+data/
+third_party/
+Ket_Qua/
+results/
+outputs/
+logs/
+indices*/
+data_spider/
+zeroshot/
+**/output/
+**/stage*/
+*.sqlite
+*.pkl
+*.jsonl
+# secrets
+.env
+*.env
+.kaggle_tokens
+kaggle.json
+access_token
+kaggle_run/endpoints*.json
+!kaggle_run/endpoints.example.json
+# python
+__pycache__/
+*.pyc
+.venv*/

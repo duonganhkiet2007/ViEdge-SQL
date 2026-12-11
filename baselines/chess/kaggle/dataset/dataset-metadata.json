@@ -1,0 +1,10 @@
+{
+ "title": "chess-vitext2sql-data",
+ "id": "kazutojourney/chess-vitext2sql-data",
+ "licenses": [
+  {
+   "name": "other"
+  }
+ ],
+ "description": "Private. Vietnamese ViText2SQL databases + CHESS preprocessing (research use only, VinAI license: no redistribution)."
+}

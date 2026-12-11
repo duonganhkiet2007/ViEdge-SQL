@@ -1,0 +1,10 @@
+{
+ "title": "omnisql-vitext2sql-prompts",
+ "id": "kazutojourney/omnisql-vitext2sql-prompts",
+ "licenses": [
+  {
+   "name": "other"
+  }
+ ],
+ "description": "Private. OmniSQL prompts for ViText2SQL (research use only, VinAI license: no redistribution)."
+}
