@@ -40,9 +40,9 @@ This repository holds the code of the core pipeline and of the benchmark experim
 The question normalizer and database organizer on the left are used for DataMate only.
 
 **Stage 1: Pre-processing, without any LLM call**
-- *Value grounding* finds database values mentioned in the question. It combines BGE-M3 similarity with BM25 on accented and unaccented text, so a question typed without diacritics can still match.
+- *Value grounding* finds database values mentioned in the question. It combines BGE-M3 similarity with BM25 on accented and unaccented text, so a question typed without diacritics can still match. Simple rules also turn amounts ("triệu", "tỷ") and phrases such as "ít nhất" into hints.
 - *Schema linking and Adaptive M-Schema* rank the columns. Schemas under 90 columns keep every column and only mark the relevant ones; larger schemas are pruned, and foreign-key paths are kept.
-- *Masked few-shot* retrieves the three most similar training questions after masking names and values. Examples come only from the benchmark's own training split.
+- *Masked few-shot* retrieves the three most similar training questions after masking names and values. Examples never come from a dev or test set, nor from the database being queried. Each benchmark uses its own training split; BIRD uses the Spider training questions.
 
 **Stage 2: Seven candidates in one wave**
 
@@ -52,7 +52,7 @@ The question normalizer and database organizer on the left are used for DataMate
 | Query-plan CoT (QP) | 2 | 0.0, 0.6 | on | 1.0 |
 | Program-of-Thought (PoT), Pandas sketch → SQL | 2 | 0.2, 0.6 | off | 0.5 |
 
-**Stage 3: Execution-guided self-refine.** Every candidate is executed. A query that fails gets up to two repair rounds with the database error message. A query that returns nothing, or only NULLs, gets one round with the nearest values that exist in the database.
+**Stage 3: Execution-guided self-refine.** Every candidate is executed. A query that fails gets up to two repair rounds with the database error message. A query that returns nothing, or only NULLs, gets one round with the nearest values that exist in the database; that repair is kept only if it returns rows and leaves the query structure unchanged.
 
 **Stage 4: Weighted execution voting.** Candidates with the same result form a cluster, scored by the sum of their weights, minus 0.25 if every member had to be repaired. Non-empty clusters rank first, and ties favour a greedy candidate. No extra LLM call is needed.
 
@@ -82,10 +82,13 @@ All numbers are EX in %. Each configuration was run once. Bold marks the best sc
 | CoT + Maj@7 (Qwen3.5-9B) | 68.45 | 72.48 |
 | MAC-SQL (Qwen3.5-9B) | 66.46 | 74.16 |
 | OmniSQL-7B (fine-tuned) | 72.12 | 72.06 |
-| DAIL-SQL + Gemini 3.1 Flash Lite (API) | **88.16** | 86.90 |
+| DAIL-SQL + Gemini 3.1 Flash Lite (API) | **88.05** | 86.90 |
 | **ViEdge-SQL (Qwen3.5-9B)** | 85.85 | **87.42** |
 
-ViEdge-SQL is more than 13 points above the best open-weight baseline on both splits. Its predictions execute without error on 100.00% of dev and 99.95% of test.
+ViEdge-SQL is more than 13 points above the best open-weight baseline in the table on both splits. Its predictions execute without error on 100.00% of dev and 99.95% of test.
+
+- **Gemini row:** our Vietnamese adaptation of DAIL-SQL, with value retrieval and draft SQL from Qwen3-4B.
+- **CoT + Maj@7:** 86 questions (2 dev, 84 test) timed out and count as wrong, so this baseline is underestimated. If all 84 were correct, its test score would be 76.88.
 
 ### MultiSpider-VI and Spider dev (1,034 parallel questions)
 
@@ -101,6 +104,8 @@ ViEdge-SQL is more than 13 points above the best open-weight baseline on both sp
 
 Baseline numbers are taken from the cited papers.
 
+The two ViEdge-SQL rows use different scorers (see [Scorers](#scorers)). With one scorer for both languages, the English–Vietnamese gap is 5.80 points with `src/evaluator.py` (87.91 vs. 82.11) and 5.60 points with the test-suite comparison (87.81 vs. 82.21).
+
 ### English benchmarks (dev sets, models up to 15B)
 
 | System | Type | Candidates | BIRD | Spider |
@@ -114,7 +119,7 @@ Baseline numbers are taken from the cited papers.
 | Qwen3.5-9B, zero-shot, our prompt | TF | 1 | 57.11 | 80.27 |
 | **ViEdge-SQL (Qwen3.5-9B)** | TF | 7 + repairs | 66.62 | **87.81** |
 
-TF: training-free. SFT / RL: supervised / reinforcement fine-tuning. BIRD is run with evidence. Except for the last two rows, numbers come from the cited papers, and Spider scores there may use the test-suite variant of EX, so treat the comparison as approximate.
+TF: training-free. SFT / RL: supervised / reinforcement fine-tuning. Our BIRD runs add the evidence text, BIRD's column descriptions, quoted identifiers, a 30 s execution timeout and their own SQL clean-up; everything else is as on the other benchmarks. Except for the last two rows, numbers come from the cited papers, and Spider scores there may use the test-suite variant of EX, so treat the comparison as approximate.
 
 ### Ablation on ViText2SQL
 
@@ -126,9 +131,10 @@ Each row adds one component to the row above.
 | + Adaptive M-Schema | 77.04 | +1.25 | 75.26 | −1.47 |
 | + Strict system prompt | 78.41 | +1.37 | 76.00 | +0.74 |
 | + Execution-guided self-refine | 82.70 | +4.29 | 85.12 | +9.12 |
-| + 7 branches + weighted voting | **85.85** | +3.15 | **87.42** | +2.30 |
+| + 7 branches, naive vote | 85.22 | +2.52 | 87.11 | +1.99 |
+| + Weighted voting | **85.85** | +0.63 | **87.42** | +0.31 |
 
-The 85.12 on test is the refined greedy DC branch of the full run (3-shot, thinking on), so that step also includes the change of prompt strategy. On dev, 82.70 comes from adding self-refine alone to the row above.
+The 85.12 on test is the refined greedy DC branch of the full run (3-shot, thinking on), so that step also includes the change of prompt strategy. Within that branch, self-refine alone raises test EX from 81.50 to 85.12 (+3.62). On dev, 82.70 comes from adding self-refine alone to the row above.
 
 ### How many candidates are needed?
 
@@ -154,26 +160,19 @@ The public test has 1,000 questions over 14 shops. The private test has 500 ques
 |---|---:|---:|
 | **Correct (accuracy)** | **65.9** | **38.8** |
 | Selection: a candidate was right but lost the vote | 9.3 | 8.2 |
-| Data: file cleaning or organizer error | 5.7 | 13.4 |
-| Knowledge: business rule or term missed | 6.5 | 17.4 |
-| Reasoning: wrong SQL | 12.5 | 22.2 |
+| Data: file cleaning or organizer error | 5.6 | 13.4 |
+| Knowledge: business rule or term missed | 6.4 | 17.4 |
+| Reasoning: wrong SQL | 12.8 | 22.2 |
 | Oracle@7 | 75.2 | 47.0 |
 
-The public Data, Knowledge and Reasoning shares are estimated from a labeled sample of 120 errors. Most of the drop on unseen shops comes from questions where none of the seven candidates is correct.
+All 341 public and 306 private errors were labeled by an LLM-assisted procedure. A second, blind LLM annotator checked 60 of them (κ = 0.82); no human annotation was involved. Most of the drop on unseen shops comes from questions where none of the seven candidates is correct.
 
-**Enterprise ablation (run after the paper, December 14, 2026)**
-
-| Configuration | Private test | Correct |
-|---|---:|---:|
-| Full system | 38.80 | 194 / 500 |
-| Without the database organizer | 11.60 | 58 / 500 |
-
-Without the organizer, every Excel sheet, CSV file and SQLite table is loaded as is into DuckDB: no header detection, no number or date cleaning, no merged sheets, no business views or joins. Everything else is unchanged. Modules that rely on the organizer's views lose that support too, so the 27.2-point gap measures the organizer together with what depends on it. This is a single run. The same ablation on the public test, and the ablation without the question normalizer, are not finished.
+These are results of the full system.
 
 ### Limitations
 
 - One backbone (Qwen3.5-9B) and one run per configuration.
-- Seven generation calls plus repairs take about 20 s per question on one RTX 3090 Ti (24 GB).
+- Seven generation calls plus repairs per question are slower than greedy decoding.
 - MultiSpider-VI shares source questions with ViText2SQL, whose dev set was used for all design choices.
 - Unseen business rules and messy files remain hard: 38.80% on the DataMate private test.
 
@@ -281,19 +280,24 @@ python scripts/eval_bird.py --set dev_en --db-dir <bird>/dev_databases --cands o
 | + Adaptive M-Schema | `scripts/run_mschema_benchmark.py --vllm-url http://127.0.0.1:8000 --index-subdir bge_m3_indices_v3 --v3-mode --modes P2_mschema_qmask_5shot --out-tag mschema` |
 | + Strict system prompt | the same command with `--strict-sys-prompt --out-tag strict` |
 | + Self-refine | dev: `scripts/run_self_refine.py --vllm-url http://127.0.0.1:8000`; test: `dc_greedy` branch in the results of step 4 |
-| + 7 branches + voting | step 4 |
+| + 7 branches, weighted voting | step 4 |
 | Gemini baseline | `scripts/run_benchmark.py --backend gemini`, with the API keys in `.env` |
 | Zero-shot on Spider and BIRD | `scripts/build_zeroshot_prompts.py` → `kaggle/zeroshot_kernel/run.py` → `scripts/score_zeroshot.py` |
 | Other ViText2SQL baselines | `baselines/` writes the SQL files; `baselines/eval_ex_phong.py` scores them with the same scorer as ViEdge-SQL; `baselines/table1_phong.py` builds the table |
 
-**Scorers.** ViText2SQL and MultiSpider-VI use `src/evaluator.py`. Spider uses `baselines/eval_ex_multispider.py`, which relies on [test-suite-sql-eval](https://github.com/taoyds/test-suite-sql-eval). BIRD uses `scripts/eval_bird.py`, which follows the official rule with a 30 s timeout.
+#### Scorers
 
-**Paths to adapt.**
+ViText2SQL and MultiSpider-VI use `src/evaluator.py`. Spider uses `baselines/eval_ex_multispider.py`, which relies on [test-suite-sql-eval](https://github.com/taoyds/test-suite-sql-eval). BIRD uses `scripts/eval_bird.py`, which follows the official rule with a 30 s timeout.
+
+#### Paths to adapt
+
 - `baselines/` and the Spider scorer read a `data/` folder *next to* the repository: `../data/spider_data`, `../data/ViText2SQL`, `../data/test-suite-sql-eval`.
 - Shell scripts in `baselines/` call that folder by its old name `code/`. Run `ln -s baselines code` before using them.
 - The `.sh` and `.sbatch` files and the Kaggle push scripts still contain absolute paths of our machines.
 
-**Secrets.** API keys and server addresses belong in `.env` and `kaggle_run/endpoints.json`. Both are ignored by git; never commit them.
+#### Secrets
+
+API keys and server addresses belong in `.env` and `kaggle_run/endpoints.json`. Both are ignored by git; never commit them.
 
 ## Citation
 
