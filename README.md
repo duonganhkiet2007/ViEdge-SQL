@@ -71,19 +71,9 @@ DataMate shops are folders of Excel, CSV and SQLite files with informal question
 
 ## Results
 
-All numbers are EX in %. Each configuration was run once. Open "Exact numbers" under a chart for the full table, where bold marks the best score in a column.
+All numbers are EX in %. Each configuration was run once. Bold marks the best score in a column.
 
 ### ViText2SQL (954 dev / 1,908 test questions)
-
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/chart_vitext2sql_dark.svg">
-  <img src="docs/figures/chart_vitext2sql_light.svg" width="880" alt="ViText2SQL test and dev EX: ViEdge-SQL leads on test with 87.42 and is second on dev with 85.85">
-</picture>
-</p>
-
-<details>
-<summary>Exact numbers</summary>
 
 | Method | Dev | Test |
 |---|---:|---:|
@@ -95,23 +85,9 @@ All numbers are EX in %. Each configuration was run once. Open "Exact numbers" u
 | DAIL-SQL + Gemini 3.1 Flash Lite (API) | **88.16** | 86.90 |
 | **ViEdge-SQL (Qwen3.5-9B)** | 85.85 | **87.42** |
 
-</details>
-
-Systems marked 9B run on the same Qwen3.5-9B. ViEdge-SQL is more than 13 points above the best open-weight baseline on both splits. Its predictions execute without error on 100.00% of dev and 99.95% of test.
+ViEdge-SQL is more than 13 points above the best open-weight baseline on both splits. Its predictions execute without error on 100.00% of dev and 99.95% of test.
 
 ### MultiSpider-VI and Spider dev (1,034 parallel questions)
-
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/chart_multispider_dark.svg">
-  <img src="docs/figures/chart_multispider_light.svg" width="880" alt="MultiSpider-VI dev EX: DAIL-SQL with GPT-4o 82.37, ViEdge-SQL 82.11">
-</picture>
-</p>
-
-On the same questions in English (Spider dev), ViEdge-SQL reaches 87.81.
-
-<details>
-<summary>Exact numbers</summary>
 
 | Method | Deployment | EX |
 |---|---|---:|
@@ -123,21 +99,9 @@ On the same questions in English (Spider dev), ViEdge-SQL reaches 87.81.
 | **ViEdge-SQL**, MultiSpider-VI dev | open, 9B | 82.11 |
 | ViEdge-SQL, the same questions in English (Spider dev) | open, 9B | 87.81 |
 
-</details>
-
 Baseline numbers are taken from the cited papers.
 
 ### English benchmarks (dev sets, models up to 15B)
-
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/chart_english_dark.svg">
-  <img src="docs/figures/chart_english_light.svg" width="880" alt="BIRD dev and Spider dev EX for systems up to 15B: ViEdge-SQL 66.62 on BIRD and 87.81 on Spider">
-</picture>
-</p>
-
-<details>
-<summary>Exact numbers, with the number of candidates</summary>
 
 | System | Type | Candidates | BIRD | Spider |
 |---|---|:---:|---:|---:|
@@ -150,23 +114,11 @@ Baseline numbers are taken from the cited papers.
 | Qwen3.5-9B, zero-shot, our prompt | TF | 1 | 57.11 | 80.27 |
 | **ViEdge-SQL (Qwen3.5-9B)** | TF | 7 + repairs | 66.62 | **87.81** |
 
-</details>
-
-TF: training-free. SFT / RL: supervised / reinforcement fine-tuning. BIRD is run with evidence. Except for ViEdge-SQL and "zero-shot, our prompt", numbers come from the cited papers, and Spider scores there may use the test-suite variant of EX, so treat the comparison as approximate.
+TF: training-free. SFT / RL: supervised / reinforcement fine-tuning. BIRD is run with evidence. Except for the last two rows, numbers come from the cited papers, and Spider scores there may use the test-suite variant of EX, so treat the comparison as approximate.
 
 ### Ablation on ViText2SQL
 
-Components are added one at a time, each on top of the previous ones.
-
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/chart_ablation_dark.svg">
-  <img src="docs/figures/chart_ablation_light.svg" width="880" alt="Ablation on ViText2SQL: EX rises from 75.79 to 85.85 on dev and from 76.73 to 87.42 on test">
-</picture>
-</p>
-
-<details>
-<summary>Exact numbers and gains</summary>
+Each row adds one component to the row above.
 
 | Configuration | Dev | Δ | Test | Δ |
 |---|---:|---:|---:|---:|
@@ -176,23 +128,13 @@ Components are added one at a time, each on top of the previous ones.
 | + Execution-guided self-refine | 82.70 | +4.29 | 85.12 | +9.12 |
 | + 7 branches + weighted voting | **85.85** | +3.15 | **87.42** | +2.30 |
 
-</details>
-
-The 85.12 on test is the refined greedy DC branch of the full run (3-shot, thinking on), so that step also includes the change of prompt strategy. On dev, 82.70 comes from adding self-refine alone.
+The 85.12 on test is the refined greedy DC branch of the full run (3-shot, thinking on), so that step also includes the change of prompt strategy. On dev, 82.70 comes from adding self-refine alone to the row above.
 
 ### How many candidates are needed?
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/chart_candidates_dark.svg">
-  <img src="docs/figures/chart_candidates_light.svg" width="880" alt="EX and Oracle@N against the number of candidates N">
-</picture>
-</p>
+<img src="docs/figures/candidates.png" width="620" alt="EX and Oracle@N against the number of candidates N on ViText2SQL dev, ViText2SQL test and MultiSpider-VI dev">
 
-Oracle@N is the share of questions where at least one of the N candidates is correct.
-
-<details>
-<summary>Exact numbers</summary>
+Labels under N give the completion-token cost relative to one candidate. Oracle@N is the share of questions where at least one of the N candidates is correct.
 
 | | ViText2SQL dev | ViText2SQL test | MultiSpider-VI dev |
 |---|---:|---:|---:|
@@ -202,28 +144,11 @@ Oracle@N is the share of questions where at least one of the N candidates is cor
 | EX, N = 7 (full) | 85.85 | 87.42 | 82.11 |
 | Oracle@7 | 91.72 | 92.14 | 89.07 |
 
-</details>
-
 Going from one to seven candidates helps on all three sets (exact McNemar test, p < 0.001). The last step, from five to seven, is not statistically significant on any of them (p ≥ 0.18).
 
 ### Zalo AI DataMate
 
 The public test has 1,000 questions over 14 shops. The private test has 500 questions over 17 other, unseen shops.
-
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/chart_datamate_dark.svg">
-  <img src="docs/figures/chart_datamate_light.svg" width="880" alt="DataMate outcomes: 65.9 percent correct on the public test, 38.8 percent on the private test">
-</picture>
-</p>
-
-- **Selection**: a candidate was right but lost the vote.
-- **Data**: the files were cleaned or organized wrongly.
-- **Knowledge**: a business rule or term was missed.
-- **Reasoning**: the SQL is wrong for another reason.
-
-<details>
-<summary>Exact numbers</summary>
 
 | Share of all questions (%) | Public | Private |
 |---|---:|---:|
@@ -233,8 +158,6 @@ The public test has 1,000 questions over 14 shops. The private test has 500 ques
 | Knowledge: business rule or term missed | 6.5 | 17.4 |
 | Reasoning: wrong SQL | 12.5 | 22.2 |
 | Oracle@7 | 75.2 | 47.0 |
-
-</details>
 
 The public Data, Knowledge and Reasoning shares are estimated from a labeled sample of 120 errors. Most of the drop on unseen shops comes from questions where none of the seven candidates is correct.
 
