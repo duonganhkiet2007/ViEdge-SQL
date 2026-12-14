@@ -5,7 +5,7 @@
 
 
 <p>
-<img alt="Conference: ICIIT 2027" src="https://img.shields.io/badge/Conference-ICIIT%202027-257de0?style=flat-square">
+
 <img alt="Model: Qwen3.5-9B" src="https://img.shields.io/badge/Model-Qwen3.5--9B-6a4ce2?style=flat-square">
 <img alt="Core pipeline: training-free" src="https://img.shields.io/badge/Core%20pipeline-training--free-008a17?style=flat-square">
 <img alt="Python: 3.11" src="https://img.shields.io/badge/Python-3.11-3776ab?style=flat-square&logo=python&logoColor=white">
@@ -292,18 +292,5 @@ ViText2SQL and MultiSpider-VI use `src/evaluator.py`. Spider uses `baselines/eva
 - Shell scripts in `baselines/` call that folder by its old name `code/`. Run `ln -s baselines code` before using them.
 - The `.sh` and `.sbatch` files and the Kaggle push scripts still contain absolute paths of our machines.
 
-#### Secrets
 
-API keys and server addresses belong in `.env` and `kaggle_run/endpoints.json`. Both are ignored by git; never commit them.
 
-## Citation
-
-```bibtex
-@inproceedings{nguyen2027viedgesql,
-  title     = {ViEdge-SQL: Empowering Small Language Models with a Training-Free Core for Vietnamese Enterprise Text-to-SQL},
-  author    = {Nguyen, Hai Phong and Duong, Anh Kiet and Le, Duc Nhan and Do, Tien and Ngo, Thanh Duc},
-  booktitle = {ICIIT 2027},
-  address   = {Ho Chi Minh City, Vietnam},
-  year      = {2027}
-}
-```
