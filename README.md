@@ -2,10 +2,7 @@
 
 # ViEdge-SQL
 
-<h3>Empowering Small Language Models with a Training-Free Core<br>for Vietnamese Enterprise Text-to-SQL</h3>
 
-Hai Phong Nguyen &nbsp;·&nbsp; Anh Kiet Duong &nbsp;·&nbsp; Duc Nhan Le &nbsp;·&nbsp; Tien Do &nbsp;·&nbsp; Thanh Duc Ngo<br>
-<sub>University of Information Technology, Vietnam National University Ho Chi Minh City</sub>
 
 <p>
 <img alt="Conference: ICIIT 2027" src="https://img.shields.io/badge/Conference-ICIIT%202027-257de0?style=flat-square">
