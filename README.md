@@ -3,28 +3,26 @@
 # ViEdge-SQL
 
 
-
 <p>
-
 <img alt="Model: Qwen3.5-9B" src="https://img.shields.io/badge/Model-Qwen3.5--9B-6a4ce2?style=flat-square">
-<img alt="Core pipeline: training-free" src="https://img.shields.io/badge/Core%20pipeline-training--free-008a17?style=flat-square">
+<img alt="Training-free: no weight updates" src="https://img.shields.io/badge/Training--free-no%20weight%20updates-008a17?style=flat-square">
 <img alt="Python: 3.11" src="https://img.shields.io/badge/Python-3.11-3776ab?style=flat-square&logo=python&logoColor=white">
 <img alt="vLLM: 0.17.0" src="https://img.shields.io/badge/vLLM-0.17.0-5f666d?style=flat-square">
 </p>
 
-[**Pipeline**](#pipeline) &nbsp;•&nbsp; [**Results**](#results) &nbsp;•&nbsp; [**Repository layout**](#repository-layout) &nbsp;•&nbsp; [**How to run**](#how-to-run) &nbsp;•&nbsp; [**Citation**](#citation)
+[**Pipeline**](#pipeline) &nbsp;•&nbsp; [**Results**](#results) &nbsp;•&nbsp; [**Repository layout**](#repository-layout) &nbsp;•&nbsp; [**How to run**](#how-to-run)
 
 </div>
 
-ViEdge-SQL turns Vietnamese questions into SQL with a local 9B model on one consumer GPU. Its core pipeline needs no training: it combines LLM-free pre-processing, seven candidates from three reasoning strategies, execution-guided repair, and weighted voting.
+ViEdge-SQL turns Vietnamese questions into SQL with a local 9B model on one consumer GPU, and no model weights are updated anywhere. Its four-stage core combines LLM-free pre-processing, seven candidates from three reasoning strategies, execution-guided repair, and weighted voting. For messy enterprise data (Zalo AI DataMate) it adds a database organizer and a few rule-based components.
 
 <div align="center">
 
 | ViText2SQL test | MultiSpider-VI dev | Spider dev | BIRD dev | DataMate public / private |
 |:---:|:---:|:---:|:---:|:---:|
-| **87.42** | **82.11** | **87.81** | **66.62** | **65.90 / 38.80** |
+| **87.42** | **82.11** | **87.81** | **66.62** | **66.30 / 36.60** |
 
-<p><sub>Execution accuracy (EX, %). DataMate uses the enterprise extension.</sub></p>
+<p><sub>Execution accuracy (EX, %). DataMate reports answer accuracy with the enterprise extension.</sub></p>
 
 </div>
 
@@ -34,7 +32,7 @@ This repository holds the code of the core pipeline and of the benchmark experim
 
 ![ViEdge-SQL pipeline: pre-processing, candidate generation and self-refinement, weighted voting](docs/figures/pipeline.png)
 
-The question normalizer and database organizer on the left are used for DataMate only.
+The database organizer on the left is used for DataMate only.
 
 **Stage 1: Pre-processing, without any LLM call**
 - *Value grounding* finds database values mentioned in the question. It combines BGE-M3 similarity with BM25 on accented and unaccented text, so a question typed without diacritics can still match. Simple rules also turn amounts ("triệu", "tỷ") and phrases such as "ít nhất" into hints.
@@ -55,20 +53,27 @@ The question normalizer and database organizer on the left are used for DataMate
 
 ### Enterprise extension (DataMate)
 
-DataMate shops are folders of Excel, CSV and SQLite files with informal questions and unwritten business rules. Four modules wrap the core pipeline:
+DataMate shops are folders of Excel, CSV and SQLite files plus a README of business rules. Tables are scattered, no keys or joins are declared, numbers and dates use Vietnamese formats, and questions are informal. The extension adds no trained component.
 
-- **Database organizer**: cleans the files (headers, total rows, Vietnamese number and date formats), merges period-split sheets into one DuckDB database, then adds business views and infers joins.
-- **Question normalizer**: masks dates, numbers and codes, rewrites informal Vietnamese with a Qwen3-4B LoRA adapter, then restores the masked parts. This is the only trained component.
-- **Rules and dates in the prompt**: README and rulebook lines, and a resolver that turns relative dates into absolute ranges.
-- **Semantic guards and selector bonus**: an extra repair trigger for queries that run but look wrong, and a small tie-breaking bonus in voting.
+**Database organizer.** Two offline steps turn each shop into one DuckDB database:
+- *ETL* finds the real header by scoring the top rows; removes banners, repeated headers and summary or total rows; parses Vietnamese currency and date strings into typed columns; and merges period-split sheets, detected by their names or by high column-name overlap.
+- *Enricher* adds derived columns (normalized status, line amounts), builds one-row-per-order views for multi-item tables so that orders are not counted twice, and infers join keys from the overlap of distinct values between tables.
 
-![Question normalizer examples: raw, masked, normalized, restored](docs/figures/normalizer.png)
+![Database organizer on a toy pharmacy shop: raw monthly sheets before, one typed DuckDB table and an order view after](docs/figures/organizer_example.png)
 
-> The enterprise modules, the LoRA adapter and its training pairs are not in this repository yet. The paper plans their release as far as the source licenses allow.
+**Auxiliary components.**
+1. README and rulebook lines are added to the prompt.
+2. A rule-based resolver turns relative dates ("last month") into absolute ranges.
+3. Semantic guards add a third repair trigger for queries that run but are likely wrong, such as counting rows instead of orders.
+4. The voting selector gives a small tie-breaking bonus to queries that use the organizer's normalized sources, and formats the answer by its voted type.
+
+These hand-written rules were developed on the DataMate public set.
+
+> The enterprise extension is not in this repository yet. The paper plans to release it alongside the core code.
 
 ## Results
 
-All numbers are EX in %. Each configuration was run once. Bold marks the best score in a column.
+All numbers are in % (EX, or answer accuracy on DataMate). Each configuration was run once. Bold marks the best score in a column.
 
 ### ViText2SQL (954 dev / 1,908 test questions)
 
@@ -79,10 +84,11 @@ All numbers are EX in %. Each configuration was run once. Bold marks the best sc
 | CoT + Maj@7 (Qwen3.5-9B) | 68.45 | 72.48 |
 | MAC-SQL (Qwen3.5-9B) | 66.46 | 74.16 |
 | OmniSQL-7B (fine-tuned) | 72.12 | 72.06 |
+| DAIL-SQL 5-shot (Qwen3.5-9B) | 75.79 | 76.73 |
 | DAIL-SQL + Gemini 3.1 Flash Lite (API) | **88.05** | 86.90 |
 | **ViEdge-SQL (Qwen3.5-9B)** | 85.85 | **87.42** |
 
-ViEdge-SQL is more than 13 points above the best open-weight baseline in the table on both splits. Its predictions execute without error on 100.00% of dev and 99.95% of test.
+ViEdge-SQL gains 23.9 (dev) and 23.0 (test) points over zero-shot and beats the best open-weight baseline, DAIL-SQL 5-shot with the same 9B model, by 10.06 (dev) and 10.69 (test) points. Its test score is the highest in the table, 0.52 above the Gemini API system, which leads on dev by 2.20. Its predictions execute without error on 100.00% of dev and 99.95% of test.
 
 - **Gemini row:** our Vietnamese adaptation of DAIL-SQL, with value retrieval and draft SQL from Qwen3-4B.
 - **CoT + Maj@7:** 86 questions (2 dev, 84 test) timed out and count as wrong, so this baseline is underestimated. If all 84 were correct, its test score would be 76.88.
@@ -101,7 +107,9 @@ ViEdge-SQL is more than 13 points above the best open-weight baseline in the tab
 
 Baseline numbers are taken from the cited papers.
 
-The two ViEdge-SQL rows use different scorers (see [Scorers](#scorers)). With one scorer for both languages, the English–Vietnamese gap is 5.80 points with `src/evaluator.py` (87.91 vs. 82.11) and 5.60 points with the test-suite comparison (87.81 vs. 82.21).
+ViEdge-SQL beats the 32B open baseline by 5.42 points, matches the 70B COLA system, and is 0.26 points (about 3 questions) behind DAIL-SQL + GPT-4o. The English–Vietnamese gap is 5.70 points (87.81 vs. 82.11), close to the 5.4-point drop reported for fine-tuned 7B models.
+
+The two ViEdge-SQL rows use different scorers (see [Scorers](#scorers)). With one scorer for both languages, the gap is 5.80 points with `src/evaluator.py` (87.91 vs. 82.11) and 5.60 points with the test-suite comparison (87.81 vs. 82.21).
 
 ### English benchmarks (dev sets, models up to 15B)
 
@@ -147,31 +155,49 @@ Labels under N give the completion-token cost relative to one candidate. Oracle@
 | EX, N = 7 (full) | 85.85 | 87.42 | 82.11 |
 | Oracle@7 | 91.72 | 92.14 | 89.07 |
 
-Going from one to seven candidates helps on all three sets (exact McNemar test, p < 0.001). The last step, from five to seven, is not statistically significant on any of them (p ≥ 0.18).
+Going from one to seven candidates adds 2.30–3.15 points on all three sets (exact McNemar test, p < 0.001), while completion tokens grow from about 580 to about 3,740 per question. The two Program-of-Thought branches (N = 5 → 7) run without thinking, so they add only 7.3–9.8% completion tokens; they raise Oracle@N by 1.00–2.10 points, but their EX gain alone is not significant (p ≥ 0.18).
 
 ### Zalo AI DataMate
 
-The public test has 1,000 questions over 14 shops. The private test has 500 questions over 17 other, unseen shops.
+The public test has 1,000 questions over 14 shops. The private test has 500 questions over 17 other, unseen shops. We report answer accuracy.
+
+| Configuration | Organizer | Public | Private |
+|---|:---:|---:|---:|
+| Base | × | 10.60 | 13.60 |
+| **ViEdge-SQL** (Base + organizer) | ✓ | **66.30** | **36.60** |
+
+*Base* is the core pipeline with the auxiliary components, but each raw sheet, CSV and SQLite table is loaded as-is into DuckDB. The organizer accounts for almost all of the gain (+55.70 public, +23.00 private). Without it, raw files fail in three ways:
+
+- **Too many tables.** Unmerged sheets give up to 62 tables per shop (163 public and 284 private in total), so prompts grow long and SQL is cut off or invalid. The organizer consolidates them into 72 public and 82 private typed tables, with order-level views and inferred joins.
+- **One month instead of all.** 46.9% (public) and 58.2% (private) of the selected queries read only one period-split sheet.
+- **No names, no types.** 49.0% (public) and 74.2% (private) of the columns have no meaningful name, and about 85% stay plain text with no date column, so queries rely on fragile string casts that often return nothing.
+
+As a result, only 17.7% (public) and 19.7% (private) of the candidates run and return rows, against 86.6% and 69.3% with the organizer.
+
+**Where the errors are.** Each of the 654 errors (337 public, 317 private, all 31 shops) gets one root cause, checked in this order:
 
 | Share of all questions (%) | Public | Private |
 |---|---:|---:|
-| **Correct (accuracy)** | **65.9** | **38.8** |
-| Selection: a candidate was right but lost the vote | 9.3 | 8.2 |
-| Data: file cleaning or organizer error | 5.6 | 13.4 |
-| Knowledge: business rule or term missed | 6.4 | 17.4 |
-| Reasoning: wrong SQL | 12.8 | 22.2 |
-| Oracle@7 | 75.2 | 47.0 |
+| **Correct (accuracy)** | **66.3** | **36.6** |
+| Selection: a candidate was right but lost the vote | 8.4 | 9.0 |
+| Data: file cleaning or organizer error | 5.9 | 14.0 |
+| Knowledge: business rule or term missed | 5.8 | 15.0 |
+| Reasoning: wrong SQL | 13.6 | 25.4 |
+| Oracle@7 | 74.7 | 45.6 |
 
-All 341 public and 306 private errors were labeled by an LLM-assisted procedure. A second, blind LLM annotator checked 60 of them (κ = 0.82); no human annotation was involved. Most of the drop on unseen shops comes from questions where none of the seven candidates is correct.
+Labels come from an LLM-assisted procedure. A second, blind LLM annotator checked 60 of them (κ = 0.64, or 0.49 without Selection); no human annotation was involved.
 
-These are results of the full system.
+- From public to private, accuracy falls by 29.7 points and Oracle@7 by 29.1, while voting losses stay similar (8.4 vs. 9.0). Most of the gap comes from questions where none of the seven candidates is correct.
+- Data and Knowledge errors grow the most, from 11.7% to 29.0% of all questions, followed by Reasoning (13.6% to 25.4%).
+- Five causes explain 105 of the 317 private errors: unmapped cancellation slang, unfilled merged cells, a dropped sheet header, duplicate rows and a duplicated bank file. Per-shop private accuracy ranges from 10% to 100%.
+- The hand-written rules were developed on the public set, so the public score is optimistic. The private score is the fairer estimate for unseen shops. No fix was derived from the private analysis.
 
 ### Limitations
 
 - One backbone (Qwen3.5-9B) and one run per configuration.
-- Seven generation calls plus repairs per question are slower than greedy decoding.
-- MultiSpider-VI shares source questions with ViText2SQL, whose dev set was used for all design choices.
-- Unseen business rules and messy files remain hard: 38.80% on the DataMate private test.
+- Seven generation calls per question, plus up to two repair rounds for each failing branch (0.25–0.49 branches refined per question). The paper reports about 20 s per question on one RTX 3090 Ti: slower than greedy decoding, but local and training-free.
+- MultiSpider-VI shares source questions with ViText2SQL, whose dev set was used for the design choices.
+- On DataMate, the enterprise rules are hand-written and only the database organizer is ablated, not each auxiliary component. Unseen shops remain hard: 36.60% on the private test.
 
 ## Repository layout
 
@@ -226,6 +252,8 @@ vllm serve Qwen/Qwen3.5-9B --served-model-name qwen3.5-9b \
 ```
 
 On Kaggle 2×T4, use `--dtype half --tensor-parallel-size 2 --max-num-seqs 48` instead.
+
+The paper used one RTX 3090 Ti (24 GB) for ViText2SQL and MultiSpider-VI, and Kaggle 2×T4 (tensor parallel 2) for BIRD, Spider and the open baselines.
 
 List one or more servers in `kaggle_run/endpoints.json` (ignored by git):
 
@@ -291,6 +319,3 @@ ViText2SQL and MultiSpider-VI use `src/evaluator.py`. Spider uses `baselines/eva
 - `baselines/` and the Spider scorer read a `data/` folder *next to* the repository: `../data/spider_data`, `../data/ViText2SQL`, `../data/test-suite-sql-eval`.
 - Shell scripts in `baselines/` call that folder by its old name `code/`. Run `ln -s baselines code` before using them.
 - The `.sh` and `.sbatch` files and the Kaggle push scripts still contain absolute paths of our machines.
-
-
-
