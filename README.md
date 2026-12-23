@@ -109,7 +109,6 @@ Baseline numbers are taken from the cited papers.
 
 ViEdge-SQL beats the 32B open baseline by 5.42 points, matches the 70B COLA system, and is 0.26 points (about 3 questions) behind DAIL-SQL + GPT-4o. The English–Vietnamese gap is 5.70 points (87.81 vs. 82.11), close to the 5.4-point drop reported for fine-tuned 7B models.
 
-
 ### English benchmarks (dev sets, models up to 15B)
 
 | System | Type | Candidates | BIRD | Spider |
@@ -223,7 +222,7 @@ These notes describe how the code and the experiments differ from, or go beyond,
 
 | Path | Contents |
 |---|---|
-| `src/` | The core pipeline: M-Schema pre-processing, value retrieval, seven-branch generator, self-refine, voting, vLLM client, and the EX/EM scorer (`evaluator.py`). BIRD-specific switches are off by default. |
+| `src/` | The core pipeline: M-Schema pre-processing, value retrieval, seven-candidate generator, self-refine, voting, vLLM client, and the EX/EM scorer (`evaluator.py`). BIRD-specific switches are off by default. |
 | `scripts/` | Drivers for data preparation, the full pipeline, the ablations, and the BIRD, Spider and zero-shot runs. |
 | `baselines/` | ViText2SQL baselines (zero-shot, ViR², CoT + Maj@7, OmniSQL, MAC-SQL, and a CHESS port), their scorers, and a question-noise study. |
 | `kaggle/`, `kaggle_run/`, `notebooks/` | Kaggle kernels and vLLM serving notebooks, outputs stripped. |
