@@ -195,9 +195,28 @@ Labels come from an LLM-assisted procedure. A second, blind LLM annotator checke
 ### Limitations
 
 - **Cost.** Seven generation calls per question, plus up to two repair rounds per failing candidate (0.25–0.49 candidates refined per question; about 20 s per question on one RTX 3090 Ti). Latency was measured only at N = 7.
-- **Confounds.** Qwen3.5-9B is newer than the Qwen2.5-Coder models behind most English baselines; the same-model zero-shot run isolates the pipeline's gain. ViText2SQL and MultiSpider-VI share source questions, and an audit flagged 18.7% of 700 ViText2SQL samples as noisy and 13.9% as affected by schema drift, so small differences should be read with care. Hyperparameters tuned on ViText2SQL dev may indirectly benefit MultiSpider-VI.
+- **Confounds.** Qwen3.5-9B is newer than the Qwen2.5-Coder models behind most English baselines. ViText2SQL and MultiSpider-VI share source questions, and an audit flagged 18.7% of 700 ViText2SQL samples as noisy and 13.9% as affected by schema drift, so small differences should be read with care. Hyperparameters tuned on ViText2SQL dev may indirectly benefit MultiSpider-VI.
 - **Scope.** One backbone (Qwen3.5-9B) and one run per setting. There is no equal-budget single-strategy baseline (e.g., 7×DC) under the same M-Schema, refinement and voting, and CoT + Maj@7 differs in both schema format and refinement.
 - **DataMate.** The enterprise rules are hand-written, and only the database organizer is ablated, not each auxiliary component. Robustness to unseen schemas and business rules is far from solved (36.60% on the private test).
+
+## Implementation notes
+
+These notes describe how the code and the experiments differ from, or go beyond, the text of the paper.
+
+**Experiments**
+- **Self-refinement on test.** The 85.12 is the refined greedy DC branch (3-shot, thinking on), while the row above is 5-shot with thinking off. Self-refinement alone gives +3.62 (81.50 to 85.12); the other +5.50 comes from the change of prompt, number of examples and thinking mode.
+- **Thinking mode.** Our Qwen3.5-9B baselines, including zero-shot, run with thinking off; the five DC and QP candidates of ViEdge-SQL run with thinking on. The zero-shot comparison therefore does not isolate the pipeline's gain.
+- **CoT + Maj@7.** 86 questions (2 dev, 84 test) timed out and count as wrong, so this baseline is underestimated (at most 76.89 on test).
+- **Gemini baseline.** Our Vietnamese adaptation of DAIL-SQL, with value retrieval and draft SQL from Qwen3-4B.
+- **BIRD.** These runs add the evidence text, column descriptions, quoted identifiers, a 30 s timeout and their own SQL clean-up (`scripts/run_bird.py`). Few-shot examples come from the Spider training questions.
+- **English–Vietnamese gap.** The 5.70 points compare two scorers (see [Scorers](#scorers)). With a single scorer the gap is 5.80 points with `src/evaluator.py` (87.91 vs. 82.11) or 5.60 points with the test-suite comparison (87.81 vs. 82.21).
+- **Preliminary M-Schema vs. DDL scores.** 77.25 and 75.37 come from Qwen3.5-9B, not Qwen3-4B.
+
+**Code**
+- **Soft-error repair.** A repaired query is kept only if it returns rows and keeps the original query structure (`src/multi_generator.py`).
+- **Small enum columns.** Value grounding adds at most 3 values of a column with 2–4 distinct values, not all of them; columns with 2–5 values also get descriptions and sample values in the schema, not only the columns in S_ret (`src/mschema_preproc.py`).
+- **Regex hints.** The prompt also contains a `[Hint]` block built by regular expressions from amounts and phrases such as "triệu" or "ít nhất" (`src/multi_generator.py`).
+- **Voting details.** Results are compared after rounding floats, but an integer and an equal float (60 and 60.0) still form two clusters; a response with no SQL becomes `SELECT 1` and still takes part in the vote. The reported scores come from this code, so it is left unchanged.
 
 ## Repository layout
 
