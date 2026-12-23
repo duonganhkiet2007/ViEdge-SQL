@@ -127,7 +127,7 @@ TF: training-free. SFT / RL: supervised / reinforcement fine-tuning. ViEdge-SQL 
 
 ### Ablation on ViText2SQL
 
-Each row adds one component to the row above, so each gain depends on the order of addition. The base includes value retrieval. Naive vote: equal weights, no soft-empty filtering.
+Each row adds one component to the row above, so each gain depends on the order of addition. One exception: on test, the self-refinement row also switches to the 3-shot greedy DC prompt with thinking on, so self-refinement alone accounts for +3.62 of the +9.12 (see [Implementation notes](#implementation-notes)). The base includes value retrieval. Naive vote: equal weights, no soft-empty filtering.
 
 | Configuration | Dev | Δ | Test | Δ |
 |---|---:|---:|---:|---:|
@@ -216,7 +216,7 @@ These notes describe how the code and the experiments differ from, or go beyond,
 - **Soft-error repair.** A repaired query is kept only if it returns rows and keeps the original query structure (`src/multi_generator.py`).
 - **Small enum columns.** Value grounding adds at most 3 values of a column with 2–4 distinct values, not all of them; columns with 2–5 values also get descriptions and sample values in the schema, not only the columns in S_ret (`src/mschema_preproc.py`).
 - **Regex hints.** The prompt also contains a `[Hint]` block built by regular expressions from amounts and phrases such as "triệu" or "ít nhất" (`src/multi_generator.py`).
-- **Voting details.** Results are compared after rounding floats, but an integer and an equal float (60 and 60.0) still form two clusters; a response with no SQL becomes `SELECT 1` and still takes part in the vote. The reported scores come from this code, so it is left unchanged.
+- **Voting details.** Results are compared after rounding floats, but an integer and an equal float (60 and 60.0) still form two clusters; an empty response (or one that is empty after clean-up) becomes `SELECT 1`, which returns one row and still takes part in the vote; a non-empty response without SQL is executed as is and goes to hard-error repair. The reported scores come from this code, so it is left unchanged.
 
 ## Repository layout
 
@@ -272,7 +272,7 @@ vllm serve Qwen/Qwen3.5-9B --served-model-name qwen3.5-9b \
 
 On Kaggle 2×T4, use `--dtype half --tensor-parallel-size 2 --max-num-seqs 48` instead.
 
-The paper used one RTX 3090 Ti (24 GB) for ViText2SQL and MultiSpider-VI, and Kaggle 2×T4 (tensor parallelism 2) for BIRD, Spider and the open baselines.
+The paper used one RTX 3090 Ti (24 GB) for ViText2SQL and MultiSpider-VI, and Kaggle 2×T4 (tensor parallelism 2) for BIRD, Spider and the open baselines. In the code, the single-configuration ablation runs use the Slurm scripts in `scripts/*.sbatch` (one RTX 3090 Ti), while the seven-candidate runner `scripts/run_multi_generator_v2.py` sends requests to a pool of vLLM servers listed in `kaggle_run/endpoints.json`; the seven-candidate ViText2SQL and MultiSpider-VI runs were served by Kaggle 2×T4 servers.
 
 List one or more servers in `kaggle_run/endpoints.json` (ignored by git):
 
