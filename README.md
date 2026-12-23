@@ -194,7 +194,7 @@ Labels come from an LLM-assisted procedure. A second, blind LLM annotator checke
 
 ### Limitations
 
-- **Cost.** Seven generation calls per question, plus up to two repair rounds per failing candidate (0.25–0.49 candidates refined per question; about 20 s per question on one RTX 3090 Ti). Latency was measured only at N = 7.
+- **Cost.** Seven generation calls per question, plus up to two repair rounds per failing candidate (0.25–0.49 candidates refined per question). Smaller N are compared by token counts (see [How many candidates are needed?](#how-many-candidates-are-needed)).
 - **Confounds.** Qwen3.5-9B is newer than the Qwen2.5-Coder models behind most English baselines. ViText2SQL and MultiSpider-VI share source questions, and an audit flagged 18.7% of 700 ViText2SQL samples as noisy and 13.9% as affected by schema drift, so small differences should be read with care. Hyperparameters tuned on ViText2SQL dev may indirectly benefit MultiSpider-VI.
 - **Scope.** One backbone (Qwen3.5-9B) and one run per setting. There is no equal-budget single-strategy baseline (e.g., 7×DC) under the same M-Schema, refinement and voting, and CoT + Maj@7 differs in both schema format and refinement.
 - **DataMate.** The enterprise rules are hand-written, and only the database organizer is ablated, not each auxiliary component. Robustness to unseen schemas and business rules is far from solved (36.60% on the private test).
@@ -210,7 +210,7 @@ These notes describe how the code and the experiments differ from, or go beyond,
 - **Gemini baseline.** Our Vietnamese adaptation of DAIL-SQL, with value retrieval and draft SQL from Qwen3-4B.
 - **BIRD.** These runs add the evidence text, column descriptions, quoted identifiers, a 30 s timeout and their own SQL clean-up (`scripts/run_bird.py`). Few-shot examples come from the Spider training questions.
 - **English–Vietnamese gap.** The 5.70 points compare two scorers (see [Scorers](#scorers)). With a single scorer the gap is 5.80 points with `src/evaluator.py` (87.91 vs. 82.11) or 5.60 points with the test-suite comparison (87.81 vs. 82.21).
-- **Hardware.** The seven-candidate ViText2SQL and MultiSpider-VI runs used Kaggle 2×T4 (fp16), not one RTX 3090 Ti as stated in the paper (see [Serve the model](#3-serve-the-model)). The latency in [Limitations](#limitations) (about 20 s per question on one RTX 3090 Ti) is taken from the paper; no timing log for it is included here.
+- **Hardware.** The seven-candidate ViText2SQL and MultiSpider-VI runs used Kaggle 2×T4 (fp16), not one RTX 3090 Ti as stated in the paper (see [Serve the model](#3-serve-the-model)).
 - **Preliminary M-Schema vs. DDL scores.** 77.25 and 75.37 come from Qwen3.5-9B, not Qwen3-4B. On test, DDL is ahead (76.10 vs. 75.47; runs `qwen3_5_9b_ddl_v2` and `qwen3_5_9b_mschema_v3` in `docs/BENCHMARK_RESULTS_phong.md`).
 
 **Code**
