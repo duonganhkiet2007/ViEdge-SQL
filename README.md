@@ -210,7 +210,8 @@ These notes describe how the code and the experiments differ from, or go beyond,
 - **Gemini baseline.** Our Vietnamese adaptation of DAIL-SQL, with value retrieval and draft SQL from Qwen3-4B.
 - **BIRD.** These runs add the evidence text, column descriptions, quoted identifiers, a 30 s timeout and their own SQL clean-up (`scripts/run_bird.py`). Few-shot examples come from the Spider training questions.
 - **English–Vietnamese gap.** The 5.70 points compare two scorers (see [Scorers](#scorers)). With a single scorer the gap is 5.80 points with `src/evaluator.py` (87.91 vs. 82.11) or 5.60 points with the test-suite comparison (87.81 vs. 82.21).
-- **Preliminary M-Schema vs. DDL scores.** 77.25 and 75.37 come from Qwen3.5-9B, not Qwen3-4B.
+- **Hardware.** The seven-candidate ViText2SQL and MultiSpider-VI runs used Kaggle 2×T4 (fp16), not one RTX 3090 Ti as stated in the paper (see [Serve the model](#3-serve-the-model)). The latency in [Limitations](#limitations) (about 20 s per question on one RTX 3090 Ti) is taken from the paper; no timing log for it is included here.
+- **Preliminary M-Schema vs. DDL scores.** 77.25 and 75.37 come from Qwen3.5-9B, not Qwen3-4B. On test, DDL is ahead (76.10 vs. 75.47; runs `qwen3_5_9b_ddl_v2` and `qwen3_5_9b_mschema_v3` in `docs/BENCHMARK_RESULTS_phong.md`).
 
 **Code**
 - **Soft-error repair.** A repaired query is kept only if it returns rows and keeps the original query structure (`src/multi_generator.py`).
@@ -272,7 +273,7 @@ vllm serve Qwen/Qwen3.5-9B --served-model-name qwen3.5-9b \
 
 On Kaggle 2×T4, use `--dtype half --tensor-parallel-size 2 --max-num-seqs 48` instead.
 
-The paper used one RTX 3090 Ti (24 GB) for ViText2SQL and MultiSpider-VI, and Kaggle 2×T4 (tensor parallelism 2) for BIRD, Spider and the open baselines. In the code, the single-configuration ablation runs use the Slurm scripts in `scripts/*.sbatch` (one RTX 3090 Ti), while the seven-candidate runner `scripts/run_multi_generator_v2.py` sends requests to a pool of vLLM servers listed in `kaggle_run/endpoints.json`; the seven-candidate ViText2SQL and MultiSpider-VI runs were served by Kaggle 2×T4 servers.
+The paper states that ViText2SQL and MultiSpider-VI ran on one RTX 3090 Ti (24 GB). This holds only for the single-configuration ablation runs (`scripts/*.sbatch`). The seven-candidate runs behind the reported ViEdge-SQL scores were served by Kaggle 2×T4 (fp16, tensor parallelism 2), as were BIRD, Spider and the open baselines. The seven-candidate runner `scripts/run_multi_generator_v2.py` sends requests to the servers listed in `kaggle_run/endpoints.json`.
 
 List one or more servers in `kaggle_run/endpoints.json` (ignored by git):
 
