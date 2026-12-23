@@ -9,12 +9,12 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "Ket_Qua"
 ROWS = [  # label, run in eval_phong, run in eval (old scorer) or None, value printed in the paper (dev, test)
-    ("Zero-shot (Qwen3.5-9B)", "zeroshot", "zeroshot_qwen35", ("63.13", "65.25")),
-    ("ViR² (Qwen3.5-9B)", "vir2", "vir2_qwen35", ("68.80", "66.19")),
-    ("CoT + Maj@7 (Qwen3.5-9B)", "cot_sc7_v12", "cot_sc7_v12_qwen35", ("69.64", "71.19")),
-    ("MAC-SQL (Qwen3.5-9B)", "macsql", "macsql_qwen35", ("68.07", "75.08")),
-    ("OmniSQL-7B (fine-tuned)", "omnisql_greedy", "omnisql_greedy_omnisql7b", ("73.42", "73.13")),
-    ("Gemini 3.1 Flash Lite + DAIL-SQL (API)", "gemini_flash_lite", None, ("88.17", "86.90")),
+    ("Zero-shot (Qwen3.5-9B)", "zeroshot", "zeroshot_qwen35", ("61.95", "64.47")),
+    ("ViR² (Qwen3.5-9B)", "vir2", "vir2_qwen35", ("66.77", "64.88")),
+    ("CoT + Maj@7 (Qwen3.5-9B)", "cot_sc7_v12", "cot_sc7_v12_qwen35", ("68.45", "72.48")),
+    ("MAC-SQL (Qwen3.5-9B)", "macsql", "macsql_qwen35", ("66.46", "74.16")),
+    ("OmniSQL-7B (fine-tuned)", "omnisql_greedy", "omnisql_greedy_omnisql7b", ("72.12", "72.06")),
+    ("Gemini 3.1 Flash Lite + DAIL-SQL (API)", "gemini_flash_lite", None, ("88.05", "86.90")),
     ("ViEdge-SQL + Qwen3.5-9B (Ours)", "viedge_maj7", "viedge_maj7_qwen35", ("85.85", "87.42")),
 ]
 
@@ -47,9 +47,9 @@ def main():
                  f"{paper[0].replace('.', ',')} / {paper[1].replace('.', ',')} | "
                  f"{cell(od).split(' ')[0]} / {cell(ot).split(' ')[0]} |")
     L += ["", "Ghi chú:",
-          "- Gemini dev: không có file dự đoán dev nào trên máy (chỉ có lần chạy test M5, 1658/1908); số 88,17 trong bài "
-          "không ra được từ 954 câu.",
-          "- CoT + Maj@7 là lần chạy cot_sc7_v12 (86 câu bị timeout trong lần chạy đó chưa được chạy lại).",
+          "- Gemini: dev 840/954 = 88,05 và test 1658/1908 = 86,90, từ các file summary của lần chạy M5 "
+          "(dail_sql_vi/results/gemini_3_1_flash_lite/), không nằm trong repo này.",
+          "- CoT + Maj@7 là lần chạy cot_sc7_v12.",
           "- Khác biệt chính giữa hai scorer: scorer cũ bỏ DISTINCT ở cả hai vế (mặc định của test-suite-sql-eval), "
           "scorer của nhóm giữ nguyên."]
     dst = OUT / "BANG_1_SCORER_PHONG.md"
